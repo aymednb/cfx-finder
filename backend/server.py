@@ -50,14 +50,41 @@ def extract_fxap_data(data: bytes) -> bytes:
     return data[6:]
 
 def xor_decrypt(data: bytes, key: str) -> bytes:
-    """XOR decryption with string key"""
+    """XOR decryption with string key - improved for FXAP"""
     if not key:
         return data
     
     key_bytes = key.encode('utf-8')
     key_len = len(key_bytes)
     
+    if key_len == 0:
+        return data
+    
     return bytes([data[i] ^ key_bytes[i % key_len] for i in range(len(data))])
+
+def advanced_xor_decrypt(data: bytes, key: str) -> bytes:
+    """Advanced XOR decryption with multiple key variants"""
+    results = []
+    
+    # Try different key variations
+    key_variants = [
+        key,
+        key.upper(),
+        key.lower(),
+        key[::-1],  # Reverse key
+        key + key,  # Double key
+        key[4:] if len(key) > 4 else key  # Skip 'cfx_' prefix
+    ]
+    
+    for variant in key_variants:
+        if variant:
+            try:
+                decrypted = xor_decrypt(data, variant)
+                results.append(decrypted)
+            except:
+                continue
+    
+    return results if results else [data]
 
 def simple_caesar_decrypt(data: bytes, shift: int = 13) -> bytes:
     """Simple Caesar cipher decryption"""
