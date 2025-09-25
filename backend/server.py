@@ -37,17 +37,26 @@ def is_fxap_file(data: bytes) -> bool:
     """Check if the file starts with FXAP header"""
     return data.startswith(b'FXAP')
 
-def extract_fxap_data(data: bytes) -> bytes:
-    """Extract encrypted data from FXAP file"""
+def extract_fxap_data(data: bytes) -> tuple:
+    """Extract encrypted data and metadata from FXAP file"""
     if not is_fxap_file(data):
-        return data
+        return data, None
     
-    # FXAP structure: "FXAP" + version (1 byte) + flags (1 byte) + encrypted data
-    if len(data) < 6:
-        return data
+    # FXAP structure: "FXAP" + version (1 byte) + flags/size info + encrypted data
+    if len(data) < 10:
+        return data, None
     
-    # Skip FXAP header (4 bytes) + version (1 byte) + flags (1 byte)
-    return data[6:]
+    version = data[4]
+    flags = data[5:10]  # Get more metadata
+    encrypted_data = data[10:]  # Start from offset 10 instead of 6
+    
+    metadata = {
+        'version': version,
+        'flags': flags,
+        'size': len(encrypted_data)
+    }
+    
+    return encrypted_data, metadata
 
 def xor_decrypt(data: bytes, key: str) -> bytes:
     """XOR decryption with string key - improved for FXAP"""
