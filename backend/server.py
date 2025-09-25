@@ -9,6 +9,10 @@ import binascii
 from typing import List, Optional
 import re
 import struct
+import hashlib
+from Crypto.Cipher import AES, DES, Blowfish
+from Crypto.Util.Padding import unpad
+import bitstring
 
 app = FastAPI(title="FiveM Script Recovery Tool")
 
