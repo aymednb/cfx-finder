@@ -231,19 +231,43 @@ def attempt_lua_decompile(data: bytes) -> str:
 
 def clean_lua_code(text: str) -> str:
     """Clean and format recovered Lua code"""
-    # Remove null bytes and non-printable characters
-    text = ''.join(char for char in text if ord(char) >= 32 or char in '\n\r\t')
+    # Remove null bytes and non-printable characters except newlines, tabs, and carriage returns
+    cleaned_chars = []
+    for char in text:
+        if ord(char) >= 32 or char in '\n\r\t':
+            cleaned_chars.append(char)
+        else:
+            cleaned_chars.append(' ')  # Replace control chars with space
     
-    # Basic Lua code formatting
+    text = ''.join(cleaned_chars)
+    
+    # Split into lines and clean each line
     lines = text.split('\n')
     cleaned_lines = []
     
     for line in lines:
-        line = line.strip()
-        if line and not line.startswith('\x00'):
-            cleaned_lines.append(line)
+        # Remove excessive whitespace but preserve structure
+        line = re.sub(r'\s+', ' ', line.strip())
+        
+        # Skip empty lines and lines that are just control characters
+        if line and len(line.strip()) > 0:
+            # Remove common obfuscation artifacts
+            line = line.replace('\\x00', '')
+            line = line.replace('\\0', '')
+            
+            # Only add lines that look like valid Lua
+            if any(char.isalnum() for char in line):
+                cleaned_lines.append(line)
     
-    return '\n'.join(cleaned_lines)
+    result = '\n'.join(cleaned_lines)
+    
+    # Basic Lua formatting improvements
+    result = re.sub(r'\s*=\s*', ' = ', result)  # Clean assignment operators
+    result = re.sub(r'\s*,\s*', ', ', result)   # Clean commas
+    result = re.sub(r'\s*\(\s*', '(', result)   # Clean parentheses
+    result = re.sub(r'\s*\)\s*', ')', result)
+    
+    return result
 
 def try_decrypt_methods(data: bytes, cfx_key: str = None) -> tuple:
     """Try multiple advanced decryption methods for FXAP"""
