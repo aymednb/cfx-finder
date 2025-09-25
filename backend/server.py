@@ -278,23 +278,76 @@ def clean_lua_code(text: str) -> str:
     
     return result
 
+def fxap_advanced_decrypt(data: bytes, cfx_key: str = None) -> bytes:
+    """Advanced FXAP decryption using multiple sophisticated methods"""
+    
+    # Method 1: Rolling XOR with position-dependent key
+    if cfx_key:
+        key_bytes = cfx_key.encode('utf-8')
+        decrypted = bytearray(len(data))
+        for i in range(len(data)):
+            key_idx = i % len(key_bytes)
+            position_modifier = (i // len(key_bytes)) % 256
+            effective_key = (key_bytes[key_idx] + position_modifier) % 256
+            decrypted[i] = data[i] ^ effective_key
+        
+        # Check if this looks like Lua
+        try:
+            text = bytes(decrypted).decode('utf-8', errors='ignore')
+            if any(kw in text for kw in ['function', 'local', 'return', 'end', 'if']):
+                return bytes(decrypted)
+        except:
+            pass
+    
+    # Method 2: Bit-shift decryption
+    for shift in range(1, 8):
+        decrypted = bytearray(len(data))
+        for i in range(len(data)):
+            # Rotate bits
+            byte_val = data[i]
+            shifted = ((byte_val << shift) | (byte_val >> (8 - shift))) & 0xFF
+            decrypted[i] = shifted
+        
+        try:
+            text = bytes(decrypted).decode('utf-8', errors='ignore')
+            if any(kw in text for kw in ['function', 'local', 'return', 'end', 'if']):
+                return bytes(decrypted)
+        except:
+            continue
+    
+    # Method 3: Modular arithmetic decryption
+    for mod in [127, 255, 63, 31]:
+        decrypted = bytearray(len(data))
+        for i in range(len(data)):
+            decrypted[i] = (data[i] - (i % mod)) % 256
+        
+        try:
+            text = bytes(decrypted).decode('utf-8', errors='ignore')
+            if any(kw in text for kw in ['function', 'local', 'return', 'end', 'if']):
+                return bytes(decrypted)
+        except:
+            continue
+    
+    return data
+
 def try_decrypt_methods(data: bytes, cfx_key: str = None) -> tuple:
     """Try multiple advanced decryption methods for FXAP"""
     
     # Extract data from FXAP format
-    encrypted_data = extract_fxap_data(data)
+    encrypted_data, metadata = extract_fxap_data(data)
     
-    # Advanced decryption methods
+    # Advanced decryption methods with better ordering
     methods = [
+        ("FXAP Advanced Decrypt", lambda d: fxap_advanced_decrypt(d, cfx_key)),
+        ("CFX Polyalphabetic", lambda d: cfx_polyalphabetic_decrypt(d, cfx_key) if cfx_key else None),
         ("Advanced CFX Key", lambda d: cfx_key_decrypt(d, cfx_key) if cfx_key else None),
         ("FXAP Specific Decrypt", fxap_specific_decrypt),
-        ("MoonSec Decrypt", moonsec_decrypt),
+        ("XOR Bruteforce", lambda d: xor_bruteforce_decrypt(d)),
         ("Multi-XOR CFX", lambda d: try_multi_xor(d, cfx_key) if cfx_key else None),
-        ("Base64 + XOR", lambda d: xor_decrypt(base64_decode_attempt(d), cfx_key) if cfx_key else base64_decode_attempt(d)),
-        ("Reverse + XOR", lambda d: xor_decrypt(reverse_bytes_decrypt(d), cfx_key) if cfx_key else reverse_bytes_decrypt(d)),
-        ("XOR with Common Keys", lambda d: try_common_xor_keys(d)),
-        ("Bytecode Analysis", lambda d: advanced_bytecode_analysis(d)),
+        ("Bytecode Recovery", lambda d: bytecode_recovery_decrypt(d)),
         ("Pattern Recognition", lambda d: pattern_based_decrypt(d)),
+        ("MoonSec Decrypt", moonsec_decrypt),
+        ("XOR with Common Keys", lambda d: try_common_xor_keys(d)),
     ]
     
     for method_name, decrypt_func in methods:
@@ -322,6 +375,74 @@ def try_decrypt_methods(data: bytes, cfx_key: str = None) -> tuple:
             continue
     
     return None, None
+
+def cfx_polyalphabetic_decrypt(data: bytes, cfx_key: str) -> bytes:
+    """Polyalphabetic cipher decryption using CFX key"""
+    if not cfx_key:
+        return data
+    
+    # Create extended key
+    key_extended = (cfx_key * (len(data) // len(cfx_key) + 1))[:len(data)]
+    
+    decrypted = bytearray(len(data))
+    for i in range(len(data)):
+        # Vigenère-style decryption
+        key_char = ord(key_extended[i])
+        decrypted[i] = (data[i] - key_char) % 256
+    
+    return bytes(decrypted)
+
+def xor_bruteforce_decrypt(data: bytes) -> bytes:
+    """Bruteforce XOR decryption with single-byte keys"""
+    
+    best_score = 0
+    best_result = data
+    
+    for key in range(1, 256):
+        try:
+            decrypted = bytes([b ^ key for b in data])
+            text = decrypted.decode('utf-8', errors='ignore')
+            
+            # Score based on Lua keywords and readable text
+            score = 0
+            lua_keywords = ['function', 'local', 'return', 'end', 'if', 'then', 'else', 'for', 'while', 'do']
+            for keyword in lua_keywords:
+                score += text.count(keyword) * 10
+            
+            # Add score for printable characters
+            printable_chars = sum(1 for c in text if c.isprintable())
+            score += printable_chars / len(text) * 100
+            
+            if score > best_score:
+                best_score = score
+                best_result = decrypted
+                
+        except:
+            continue
+    
+    return best_result if best_score > 50 else data
+
+def bytecode_recovery_decrypt(data: bytes) -> bytes:
+    """Attempt to recover from Lua bytecode"""
+    
+    # Look for Lua bytecode patterns and try to decode
+    if lua_bytecode_check(data):
+        return attempt_lua_decompile(data).encode('utf-8') if attempt_lua_decompile(data) else data
+    
+    # Try to find embedded Lua code in binary data
+    try:
+        # Search for function patterns in various encodings
+        for encoding in ['utf-8', 'latin-1', 'cp1252']:
+            try:
+                text = data.decode(encoding, errors='ignore')
+                if 'function' in text.lower():
+                    return clean_lua_code(text).encode('utf-8')
+            except:
+                continue
+    except:
+        pass
+    
+    return data
 
 def try_multi_xor(data: bytes, key: str) -> list:
     """Try multiple XOR variants"""
