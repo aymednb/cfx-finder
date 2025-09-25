@@ -42,8 +42,12 @@ def extract_fxap_data(data: bytes) -> bytes:
     if not is_fxap_file(data):
         return data
     
-    # Skip FXAP header (4 bytes) and version info
-    return data[6:]  # Skip "FXAP" + 2 version bytes
+    # FXAP structure: "FXAP" + version (1 byte) + flags (1 byte) + encrypted data
+    if len(data) < 6:
+        return data
+    
+    # Skip FXAP header (4 bytes) + version (1 byte) + flags (1 byte)
+    return data[6:]
 
 def xor_decrypt(data: bytes, key: str) -> bytes:
     """XOR decryption with string key"""
