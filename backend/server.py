@@ -116,8 +116,15 @@ def cfx_key_decrypt(data: bytes, cfx_key: str) -> bytes:
 
 def lua_bytecode_check(data: bytes) -> bool:
     """Check if data might be Lua bytecode"""
-    # Lua bytecode starts with specific signature
-    return data.startswith(b'\x1bLua') or data.startswith(b'LuaQ')
+    # Lua bytecode signatures
+    signatures = [
+        b'\x1bLua',  # Standard Lua bytecode
+        b'LuaQ',     # Alternative Lua bytecode
+        b'\x1bLJ',   # LuaJIT bytecode
+        b'LJBC',     # LuaJIT bytecode variant
+    ]
+    
+    return any(data.startswith(sig) for sig in signatures)
 
 def attempt_lua_decompile(data: bytes) -> str:
     """Attempt to decompile Lua bytecode"""
