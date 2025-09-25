@@ -246,48 +246,168 @@ def clean_lua_code(text: str) -> str:
     return '\n'.join(cleaned_lines)
 
 def try_decrypt_methods(data: bytes, cfx_key: str = None) -> tuple:
-    """Try multiple decryption methods"""
+    """Try multiple advanced decryption methods for FXAP"""
     
     # Extract data from FXAP format
     encrypted_data = extract_fxap_data(data)
     
+    # Advanced decryption methods
     methods = [
-        ("CFX Key Decryption", lambda d: cfx_key_decrypt(d, cfx_key) if cfx_key else d),
-        ("XOR with CFX", lambda d: xor_decrypt(d, cfx_key) if cfx_key else d),
-        ("Base64 Decode", base64_decode_attempt),
-        ("Caesar Cipher", simple_caesar_decrypt),
-        ("Reverse Bytes", reverse_bytes_decrypt),
-        ("XOR Key 255", lambda d: xor_decrypt(d, "255")),
-        ("XOR Key FiveM", lambda d: xor_decrypt(d, "FiveM")),
-        ("XOR Key CFX", lambda d: xor_decrypt(d, "CFX")),
+        ("Advanced CFX Key", lambda d: cfx_key_decrypt(d, cfx_key) if cfx_key else None),
+        ("FXAP Specific Decrypt", fxap_specific_decrypt),
+        ("MoonSec Decrypt", moonsec_decrypt),
+        ("Multi-XOR CFX", lambda d: try_multi_xor(d, cfx_key) if cfx_key else None),
+        ("Base64 + XOR", lambda d: xor_decrypt(base64_decode_attempt(d), cfx_key) if cfx_key else base64_decode_attempt(d)),
+        ("Reverse + XOR", lambda d: xor_decrypt(reverse_bytes_decrypt(d), cfx_key) if cfx_key else reverse_bytes_decrypt(d)),
+        ("XOR with Common Keys", lambda d: try_common_xor_keys(d)),
+        ("Bytecode Analysis", lambda d: advanced_bytecode_analysis(d)),
+        ("Pattern Recognition", lambda d: pattern_based_decrypt(d)),
     ]
     
     for method_name, decrypt_func in methods:
         try:
+            if decrypt_func is None:
+                continue
+                
             decrypted = decrypt_func(encrypted_data)
             
-            # Try to decode as UTF-8 text
-            try:
-                text = decrypted.decode('utf-8', errors='ignore')
-                
-                # Check if it looks like Lua code
-                if any(keyword in text for keyword in ['function', 'local', 'if', 'then', 'end', 'return']):
-                    cleaned = clean_lua_code(text)
-                    if len(cleaned) > 50:  # Minimum meaningful code length
-                        return cleaned, method_name
-                        
-            except UnicodeDecodeError:
-                pass
+            if decrypted is None:
+                continue
             
-            # Try Lua bytecode decompilation
-            lua_result = attempt_lua_decompile(decrypted)
-            if lua_result:
-                return lua_result, f"{method_name} + Lua Decompile"
+            # Handle multiple results from advanced methods
+            if isinstance(decrypted, list):
+                for dec in decrypted:
+                    result = process_decrypted_data(dec)
+                    if result:
+                        return result, f"{method_name} (Multi-variant)"
+            else:
+                result = process_decrypted_data(decrypted)
+                if result:
+                    return result, method_name
                 
         except Exception as e:
             continue
     
     return None, None
+
+def try_multi_xor(data: bytes, key: str) -> list:
+    """Try multiple XOR variants"""
+    if not key:
+        return [data]
+    
+    return advanced_xor_decrypt(data, key)
+
+def try_common_xor_keys(data: bytes) -> bytes:
+    """Try common XOR keys used in FiveM"""
+    common_keys = [
+        "FiveM", "CFX", "ESX", "QBCore", "fxap", "escrow",
+        "255", "127", "64", "32", "16", "8", "4", "2", "1",
+        "FXAP", "Lua", "script", "resource", "server", "client"
+    ]
+    
+    for key in common_keys:
+        try:
+            decrypted = xor_decrypt(data, key)
+            text = decrypted.decode('utf-8', errors='ignore')
+            if any(keyword in text for keyword in ['function', 'local', 'if', 'then', 'end']):
+                return decrypted
+        except:
+            continue
+    
+    return data
+
+def advanced_bytecode_analysis(data: bytes) -> bytes:
+    """Advanced Lua bytecode analysis and decompilation"""
+    if lua_bytecode_check(data):
+        # Try to extract string constants from bytecode
+        try:
+            # Look for Lua string patterns in bytecode
+            strings = []
+            i = 0
+            while i < len(data) - 4:
+                # Lua strings are often prefixed with length
+                if data[i] == 0x04:  # String type marker
+                    length = int.from_bytes(data[i+1:i+5], 'little')
+                    if 0 < length < 1000 and i + 5 + length <= len(data):
+                        string_data = data[i+5:i+5+length-1]  # -1 for null terminator
+                        try:
+                            string = string_data.decode('utf-8')
+                            if len(string) > 3:  # Meaningful strings only
+                                strings.append(string)
+                        except:
+                            pass
+                i += 1
+            
+            if strings:
+                # Reconstruct possible Lua code from strings
+                code = "-- Recovered from Lua bytecode\n"
+                code += "-- Extracted strings (possible function/variable names):\n\n"
+                
+                functions = [s for s in strings if any(lua_kw in s for lua_kw in ['function', 'local', 'return', 'end', 'if', 'then'])]
+                variables = [s for s in strings if s.isidentifier() and len(s) > 2]
+                
+                if functions:
+                    code += "-- Possible Lua code fragments:\n"
+                    for func in functions[:10]:
+                        code += f"{func}\n"
+                
+                if variables:
+                    code += "\n-- Possible variable names:\n"
+                    for var in variables[:20]:
+                        code += f"-- {var}\n"
+                
+                return code.encode('utf-8')
+                
+        except Exception as e:
+            pass
+    
+    return data
+
+def pattern_based_decrypt(data: bytes) -> bytes:
+    """Pattern-based decryption for common obfuscation"""
+    # Try to detect and reverse common obfuscation patterns
+    
+    # Pattern 1: Hex string encoding
+    try:
+        if all(c in b'0123456789abcdefABCDEF' for c in data[:100]):
+            decoded = bytes.fromhex(data.decode('ascii'))
+            return decoded
+    except:
+        pass
+    
+    # Pattern 2: URL encoding
+    try:
+        import urllib.parse
+        if b'%' in data:
+            decoded = urllib.parse.unquote_plus(data.decode('utf-8'))
+            return decoded.encode('utf-8')
+    except:
+        pass
+    
+    return data
+
+def process_decrypted_data(data: bytes) -> str:
+    """Process decrypted data and return clean Lua code if found"""
+    try:
+        # Try to decode as UTF-8 text
+        text = data.decode('utf-8', errors='ignore')
+        
+        # Check if it looks like Lua code
+        lua_keywords = ['function', 'local', 'if', 'then', 'end', 'return', 'for', 'while', 'do', 'else', 'elseif']
+        if any(keyword in text.lower() for keyword in lua_keywords):
+            cleaned = clean_lua_code(text)
+            if len(cleaned) > 30:  # Minimum meaningful code length
+                return cleaned
+                
+    except UnicodeDecodeError:
+        pass
+    
+    # Try Lua bytecode decompilation
+    lua_result = attempt_lua_decompile(data)
+    if lua_result and len(lua_result) > 30:
+        return lua_result
+    
+    return None
 
 @app.post("/api/decrypt", response_model=DecryptionResponse)
 async def decrypt_files(
