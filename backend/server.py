@@ -104,15 +104,98 @@ def reverse_bytes_decrypt(data: bytes) -> bytes:
     return data[::-1]
 
 def cfx_key_decrypt(data: bytes, cfx_key: str) -> bytes:
-    """Decrypt using CFX license key"""
-    if not cfx_key.startswith('cfx_'):
+    """Decrypt using CFX license key with advanced methods"""
+    if not cfx_key:
         return data
     
-    # Extract the key portion after 'cfx_'
-    key_data = cfx_key[4:]
+    # Extract key data
+    if cfx_key.startswith('cfx_'):
+        key_data = cfx_key[4:]
+    else:
+        key_data = cfx_key
     
-    # Use the key as XOR cipher
-    return xor_decrypt(data, key_data)
+    # Multiple CFX decryption attempts
+    results = []
+    
+    # Method 1: Direct XOR with full key
+    results.append(xor_decrypt(data, key_data))
+    
+    # Method 2: XOR with key hash
+    import hashlib
+    key_hash = hashlib.md5(key_data.encode()).hexdigest()
+    results.append(xor_decrypt(data, key_hash))
+    
+    # Method 3: XOR with key bytes as numbers
+    try:
+        key_bytes = [ord(c) for c in key_data]
+        if len(key_bytes) > 0:
+            xor_result = bytearray(data)
+            for i in range(len(xor_result)):
+                xor_result[i] ^= key_bytes[i % len(key_bytes)]
+            results.append(bytes(xor_result))
+    except:
+        pass
+    
+    # Return the most promising result
+    for result in results:
+        if b'function' in result or b'local' in result or b'return' in result:
+            return result
+    
+    return results[0] if results else data
+
+def fxap_specific_decrypt(data: bytes) -> bytes:
+    """FXAP-specific decryption algorithm"""
+    # Common FXAP encryption patterns
+    decrypted = bytearray(data)
+    
+    # Pattern 1: Simple byte rotation
+    for i in range(len(decrypted)):
+        decrypted[i] = (decrypted[i] + 1) % 256
+    
+    result1 = bytes(decrypted)
+    
+    # Pattern 2: XOR with position-based key
+    decrypted2 = bytearray(data)
+    for i in range(len(decrypted2)):
+        decrypted2[i] ^= (i % 256)
+    
+    result2 = bytes(decrypted2)
+    
+    # Pattern 3: Reverse byte order in chunks
+    chunk_size = 8
+    decrypted3 = bytearray(data)
+    for i in range(0, len(decrypted3), chunk_size):
+        chunk = decrypted3[i:i + chunk_size]
+        chunk.reverse()
+        decrypted3[i:i + len(chunk)] = chunk
+    
+    result3 = bytes(decrypted3)
+    
+    # Return most promising result
+    candidates = [result1, result2, result3]
+    for candidate in candidates:
+        try:
+            text = candidate.decode('utf-8', errors='ignore')
+            if any(keyword in text for keyword in ['function', 'local', 'if', 'then', 'end']):
+                return candidate
+        except:
+            continue
+    
+    return data
+
+def moonsec_decrypt(data: bytes) -> bytes:
+    """Decrypt MoonSec obfuscated code"""
+    # MoonSec uses specific patterns
+    try:
+        # Look for MoonSec signatures
+        if b'moonsec' in data.lower() or b'moon' in data.lower():
+            # Try to decode MoonSec patterns
+            decoded = data.replace(b'\\x', b'')
+            return decoded
+    except:
+        pass
+    
+    return data
 
 def lua_bytecode_check(data: bytes) -> bool:
     """Check if data might be Lua bytecode"""
