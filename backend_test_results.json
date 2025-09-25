@@ -1,0 +1,50 @@
+{
+  "total_tests": 7,
+  "passed_tests": 6,
+  "failed_tests": 1,
+  "success_rate": 85.71428571428571,
+  "results": [
+    {
+      "test": "Health Check",
+      "success": true,
+      "details": "Status: 200, Response: {'status': 'healthy', 'service': 'FiveM Script Recovery Tool'}",
+      "timestamp": "2025-09-25T11:28:58.928773"
+    },
+    {
+      "test": "Root Endpoint",
+      "success": false,
+      "details": "Expecting value: line 1 column 1 (char 0)",
+      "timestamp": "2025-09-25T11:28:58.967306"
+    },
+    {
+      "test": "Decrypt No Files",
+      "success": true,
+      "details": "Status: 422",
+      "timestamp": "2025-09-25T11:28:59.003086"
+    },
+    {
+      "test": "Decrypt Invalid File",
+      "success": true,
+      "details": "Status: 200, Results: {'results': [{'success': False, 'filename': 'invalid.txt', 'content': None, 'method_used': None, 'error': 'Not a valid FXAP file'}], 'total_files': 1, 'successful_decryptions': 0}",
+      "timestamp": "2025-09-25T11:28:59.041466"
+    },
+    {
+      "test": "Decrypt Valid FXAP",
+      "success": true,
+      "details": "Status: 200, Total files: 1, Successful: 1, First result success: True, Content length: 148",
+      "timestamp": "2025-09-25T11:28:59.077454"
+    },
+    {
+      "test": "Decrypt with CFX Key",
+      "success": true,
+      "details": "Status: 200, Total: 1, Success: 0",
+      "timestamp": "2025-09-25T11:28:59.115676"
+    },
+    {
+      "test": "Decrypt Multiple Files",
+      "success": true,
+      "details": "Status: 200, Files: 2, Results: 2",
+      "timestamp": "2025-09-25T11:28:59.154903"
+    }
+  ]
+}
